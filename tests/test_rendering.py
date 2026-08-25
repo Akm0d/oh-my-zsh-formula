@@ -167,6 +167,19 @@ class FormulaRenderingTest(unittest.TestCase):
         self.assertFalse(any("unless" in item for item in user_git if isinstance(item, dict)))
         self.assertFalse(any("unless" in item for item in global_git if isinstance(item, dict)))
 
+    def test_user_checkout_ignores_formula_created_mode_noise(self):
+        _, data = render_init({"oh-my-zsh": {"users": {"akmod": {}}}})
+        config = data["ignore_formula_created_filemode_changes_akmod"][
+            "git.config_set"
+        ]
+        permissions = data["set_oh_my_zsh_folder_and_file_permissions_akmod"][
+            "file.directory"
+        ]
+        self.assertIn({"name": "core.fileMode"}, config)
+        self.assertIn({"value": "false"}, config)
+        recurse = next(item["recurse"] for item in permissions if "recurse" in item)
+        self.assertEqual(recurse, ["user", "group"])
+
 
 if __name__ == "__main__":
     unittest.main()

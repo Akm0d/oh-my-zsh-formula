@@ -67,6 +67,18 @@ change_shell_{{username}}:
     - shell: /usr/bin/zsh
     - onlyif: "test -d {{ user_home_folder }} && test $(getent passwd {{ username }} | cut -d: -f7 ) != '/usr/bin/zsh'"
 
+ignore_formula_created_filemode_changes_{{username}}:
+  git.config_set:
+    - name: core.fileMode
+    - value: 'false'
+    - repo: "{{ user_home_folder }}/.oh-my-zsh"
+    - user: {{ username }}
+    - onlyif: "test -d {{ user_home_folder }}/.oh-my-zsh/.git"
+    - require:
+      - pkg: zsh
+    - require_in:
+      - git: clone_oh_my_zsh_repo_{{username}}
+
 clone_oh_my_zsh_repo_{{username}}:
   git.latest:
     - name: https://github.com/ohmyzsh/ohmyzsh.git
@@ -84,13 +96,10 @@ set_oh_my_zsh_folder_and_file_permissions_{{username}}:
     - name: "{{ user_home_folder }}/.oh-my-zsh"
     - user: {{username}}
     - group: {{ group }}
-    - file_mode: 744
-    - dir_mode: 755
     - makedirs: True
     - recurse:
       - user
       - group
-      - mode
     - require:
       - git: clone_oh_my_zsh_repo_{{username}}
     - require_in:
