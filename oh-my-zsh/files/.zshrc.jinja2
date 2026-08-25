@@ -55,6 +55,19 @@ plugins=({{ plugins }})
 
 source $ZSH/oh-my-zsh.sh
 
+# Do not save commands longer than the configured limit. zshaddhistory passes
+# the terminating newline as part of $1, so exclude it from the command length.
+autoload -Uz add-zsh-hook
+_history_filter_long_commands() {
+  emulate -L zsh
+  local history_line=${1%$'\n'}
+  (( {% raw %}${#history_line}{% endraw %} <= {{ history_max_command_length | default(1000) }} ))
+}
+
+if (( ${zshaddhistory_functions[(Ie)_history_filter_long_commands]} == 0 )); then
+  add-zsh-hook zshaddhistory _history_filter_long_commands
+fi
+
 # User configuration
 
 export PATH=$HOME/bin:/usr/local/bin:$PATH

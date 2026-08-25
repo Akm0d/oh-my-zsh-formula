@@ -1,9 +1,26 @@
-{%- set defaults = salt['pillar.get']('oh-my-zsh') -%}
+{%- set configured_defaults = salt['pillar.get']('oh-my-zsh', none) -%}
+{%- if configured_defaults is none -%}
+  {%- set defaults = {} -%}
+{%- elif configured_defaults is not mapping -%}
+  {%- set _ = salt['test.exception']("Pillar 'oh-my-zsh' must be a mapping; received malformed data") -%}
+{%- else -%}
+  {%- set defaults = configured_defaults -%}
+{%- endif -%}
 
-{%- if defaults is defined %}
+{%- set users = defaults.get('users', {}) -%}
+{%- if users is none -%}
+  {%- set users = {} -%}
+{%- elif users is not mapping -%}
+  {%- set _ = salt['test.exception']("Pillar 'oh-my-zsh:users' must be a mapping") -%}
+{%- endif -%}
+
 include:
   - oh-my-zsh.zsh
-{% for username, user in defaults.get('users', {}).items() %}
+{% for username, user in users.items() %}
+
+{%- if user is not mapping -%}
+  {%- set _ = salt['test.exception']("Pillar data for user '" ~ username ~ "' in 'oh-my-zsh:users' must be a mapping") -%}
+{%- endif -%}
 
 {%- set user_home_folder = salt['user.info'](username).home -%}
 {%- set group = user.get('group', username) -%}
@@ -64,7 +81,6 @@ zshrc_{{username}}:
       home: "$HOME"
 
 {% endfor %}
-{% endif %}
 
 /etc/zsh:
   file.directory:

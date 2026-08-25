@@ -20,6 +20,10 @@ Available states
 
 Installs the oh-my-zsh package.
 
+Commands longer than ``history-max-command-length`` are excluded from Zsh
+history. The default is ``1000`` characters, and each user may override the
+global value in its entry under ``users``.
+
 Requirements
 ================
 

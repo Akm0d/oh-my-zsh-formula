@@ -11,4 +11,5 @@ oh-my-zsh:
   disable-auto-update: false
   disable-update-prompt: true
   disable-untracked-files-dirty: true
+  history-max-command-length: 1000
   plugins: git rails ruby debian zsh-navigation-tools
