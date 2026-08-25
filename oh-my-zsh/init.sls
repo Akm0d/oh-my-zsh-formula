@@ -60,6 +60,7 @@ zshrc_{{username}}:
       disable_update_prompt:  {{ user.get('disable-update-prompt', defaults.get('disable-update-prompt', False)) }}
       disable_untracked_files_dirty:  {{ user.get('disable-untracked-files-dirty', defaults.get('disable-untracked-files-dirty', False)) }}
       plugins:  {{ user.get('plugins', defaults.get('plugins', {})) }}
+      history_max_command_length: {{ user.get('history-max-command-length', defaults.get('history-max-command-length', 1000)) }}
       home: "$HOME"
 
 {% endfor %}
@@ -99,4 +100,5 @@ zshrc_global:
       disable_update_prompt:  {{ defaults.get('disable-update-prompt', False) }}
       disable_untracked_files_dirty:  {{ defaults.get('disable-untracked-files-dirty', False) }}
       plugins:  {{ defaults.get('plugins', {}) }}
+      history_max_command_length: {{ defaults.get('history-max-command-length', 1000) }}
       home: /etc/zsh
