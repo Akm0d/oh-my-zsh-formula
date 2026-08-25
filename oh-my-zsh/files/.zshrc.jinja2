@@ -14,7 +14,10 @@ ZSH_THEME="{{ theme }}"
 # Uncomment the following line to use case-sensitive completion.
 # CASE_SENSITIVE="true"
 
-# Uncomment the following line to disable bi-weekly auto-update checks.
+# Oh My Zsh updates are managed by Salt.
+zstyle ':omz:update' mode disabled
+
+# Legacy compatibility for older Oh My Zsh releases.
 DISABLE_AUTO_UPDATE="{{ disable_auto_update }}"
 
 # Always/automatic update after checks.
@@ -51,7 +54,11 @@ DISABLE_UNTRACKED_FILES_DIRTY="{{ disable_untracked_files_dirty }}"
 # Which plugins would you like to load? (plugins can be found in ~/.oh-my-zsh/plugins/*)
 # Custom plugins may be added to ~/.oh-my-zsh/custom/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
-plugins=({{ plugins }})
+plugins=(
+{% for plugin in plugins %}
+  {{ plugin }}
+{% endfor %}
+)
 
 source $ZSH/oh-my-zsh.sh
 
@@ -64,9 +71,7 @@ _history_filter_long_commands() {
   (( {% raw %}${#history_line}{% endraw %} <= {{ history_max_command_length | default(1000) }} ))
 }
 
-if (( ${zshaddhistory_functions[(Ie)_history_filter_long_commands]} == 0 )); then
-  add-zsh-hook zshaddhistory _history_filter_long_commands
-fi
+add-zsh-hook zshaddhistory _history_filter_long_commands
 
 # User configuration
 

@@ -38,14 +38,14 @@ def render_init(pillar):
     return rendered, yaml.safe_load(rendered)
 
 
-def render_zshrc(limit):
+def render_zshrc(limit, plugins=None):
     return jinja2.Environment().from_string(ZSHRC_TEMPLATE).render(
         home="$HOME",
         theme="robbyrussell",
         disable_auto_update=True,
         disable_update_prompt=False,
         disable_untracked_files_dirty=False,
-        plugins="git",
+        plugins=[] if plugins is None else plugins,
         history_max_command_length=limit,
     )
 
@@ -99,6 +99,39 @@ class FormulaRenderingTest(unittest.TestCase):
             managed_arguments(data, "zshrc_akmod")["history_max_command_length"], 2000
         )
 
+    def test_plugin_string_is_normalized(self):
+        _, data = render_init({"oh-my-zsh": {"plugins": "git ssh tmux"}})
+        self.assertEqual(
+            managed_arguments(data, "zshrc_global")["plugins"],
+            ["git", "ssh", "tmux"],
+        )
+        rendered = render_zshrc(1000, ["git", "ssh", "tmux"])
+        self.assertIn("plugins=(\n\n  git\n\n  ssh\n\n  tmux\n\n)", rendered)
+
+    def test_plugin_list_is_normalized(self):
+        _, data = render_init({"oh-my-zsh": {"plugins": ["git", "ssh"]}})
+        self.assertEqual(
+            managed_arguments(data, "zshrc_global")["plugins"], ["git", "ssh"]
+        )
+
+    def test_missing_plugins_render_an_empty_array(self):
+        _, data = render_init({"oh-my-zsh": {}})
+        self.assertEqual(managed_arguments(data, "zshrc_global")["plugins"], [])
+        rendered = render_zshrc(1000)
+        self.assertIn("plugins=(\n\n)", rendered)
+        self.assertNotIn("plugins=({})", rendered)
+
+    def test_malformed_plugins_have_intentional_errors(self):
+        for value in ({"git": True}, 42, False):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                IntentionalPillarError,
+                "must be a whitespace-delimited string or a list",
+            ):
+                render_init({"oh-my-zsh": {"plugins": value}})
+
+        with self.assertRaisesRegex(IntentionalPillarError, "must be a string"):
+            render_init({"oh-my-zsh": {"plugins": ["git", {"ssh": True}]}})
+
     def test_malformed_pillar_has_intentional_error(self):
         for value in ("broken", [], 42, False):
             with self.subTest(value=value), self.assertRaisesRegex(
@@ -107,15 +140,32 @@ class FormulaRenderingTest(unittest.TestCase):
             ):
                 render_init({"oh-my-zsh": value})
 
-    def test_history_hook_is_guarded_and_preserves_terminal_newline(self):
+    def test_history_hook_uses_add_zsh_hook_and_preserves_terminal_newline(self):
         rendered = render_zshrc(1000)
         self.assertIn("local history_line=${1%$'\\n'}", rendered)
         self.assertIn("add-zsh-hook zshaddhistory _history_filter_long_commands", rendered)
-        self.assertIn(
+        self.assertNotIn(
             "${zshaddhistory_functions[(Ie)_history_filter_long_commands]} == 0",
             rendered,
         )
         self.assertNotIn("zshaddhistory()", rendered)
+
+    def test_oh_my_zsh_self_update_is_disabled(self):
+        self.assertIn("zstyle ':omz:update' mode disabled", render_zshrc(1000))
+
+    def test_git_latest_manages_existing_canonical_checkouts(self):
+        _, data = render_init({"oh-my-zsh": {"users": {"akmod": {}}}})
+        user_git = data["clone_oh_my_zsh_repo_akmod"]["git.latest"]
+        global_git = data["clone_oh_my_zsh_repo_global"]["git.latest"]
+        self.assertIn(
+            {"name": "https://github.com/ohmyzsh/ohmyzsh.git"}, user_git
+        )
+        self.assertIn({"user": "akmod"}, user_git)
+        self.assertIn(
+            {"name": "https://github.com/ohmyzsh/ohmyzsh.git"}, global_git
+        )
+        self.assertFalse(any("unless" in item for item in user_git if isinstance(item, dict)))
+        self.assertFalse(any("unless" in item for item in global_git if isinstance(item, dict)))
 
 
 if __name__ == "__main__":

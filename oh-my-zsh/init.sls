@@ -14,6 +14,24 @@
   {%- set _ = salt['test.exception']("Pillar 'oh-my-zsh:users' must be a mapping") -%}
 {%- endif -%}
 
+{%- set default_plugins = defaults.get('plugins', none) -%}
+{%- if default_plugins is none -%}
+  {%- set default_plugins = [] -%}
+{%- elif default_plugins is string -%}
+  {%- set default_plugins = default_plugins.split() -%}
+{%- elif default_plugins is mapping -%}
+  {%- set _ = salt['test.exception']("Pillar 'oh-my-zsh:plugins' must be a whitespace-delimited string or a list") -%}
+{%- elif default_plugins is sequence -%}
+  {%- set default_plugins = default_plugins | list -%}
+{%- else -%}
+  {%- set _ = salt['test.exception']("Pillar 'oh-my-zsh:plugins' must be a whitespace-delimited string or a list") -%}
+{%- endif -%}
+{%- for plugin in default_plugins -%}
+  {%- if plugin is not string -%}
+    {%- set _ = salt['test.exception']("Each entry in pillar 'oh-my-zsh:plugins' must be a string") -%}
+  {%- endif -%}
+{%- endfor -%}
+
 include:
   - oh-my-zsh.zsh
 {% for username, user in users.items() %}
@@ -24,6 +42,23 @@ include:
 
 {%- set user_home_folder = salt['user.info'](username).home -%}
 {%- set group = user.get('group', username) -%}
+{%- set user_plugins = user.get('plugins', default_plugins) -%}
+{%- if user_plugins is none -%}
+  {%- set user_plugins = [] -%}
+{%- elif user_plugins is string -%}
+  {%- set user_plugins = user_plugins.split() -%}
+{%- elif user_plugins is mapping -%}
+  {%- set _ = salt['test.exception']("Pillar 'oh-my-zsh:users:" ~ username ~ ":plugins' must be a whitespace-delimited string or a list") -%}
+{%- elif user_plugins is sequence -%}
+  {%- set user_plugins = user_plugins | list -%}
+{%- else -%}
+  {%- set _ = salt['test.exception']("Pillar 'oh-my-zsh:users:" ~ username ~ ":plugins' must be a whitespace-delimited string or a list") -%}
+{%- endif -%}
+{%- for plugin in user_plugins -%}
+  {%- if plugin is not string -%}
+    {%- set _ = salt['test.exception']("Each entry in pillar 'oh-my-zsh:users:" ~ username ~ ":plugins' must be a string") -%}
+  {%- endif -%}
+{%- endfor -%}
 
 change_shell_{{username}}:
   module.run:
@@ -34,10 +69,10 @@ change_shell_{{username}}:
 
 clone_oh_my_zsh_repo_{{username}}:
   git.latest:
-    - name: https://github.com/robbyrussell/oh-my-zsh.git
+    - name: https://github.com/ohmyzsh/ohmyzsh.git
     - rev: master
     - target: "{{ user_home_folder }}/.oh-my-zsh"
-    - unless: "test -d {{ user_home_folder }}/.oh-my-zsh"
+    - user: {{ username }}
     - onlyif: "test -d {{ user_home_folder }}"
     - require_in:
       - file: zshrc_{{username}}
@@ -76,7 +111,7 @@ zshrc_{{username}}:
       disable_auto_update: {{ user.get('disable-auto-update', defaults.get('disable-auto-update', True)) }}
       disable_update_prompt:  {{ user.get('disable-update-prompt', defaults.get('disable-update-prompt', False)) }}
       disable_untracked_files_dirty:  {{ user.get('disable-untracked-files-dirty', defaults.get('disable-untracked-files-dirty', False)) }}
-      plugins:  {{ user.get('plugins', defaults.get('plugins', {})) }}
+      plugins:  {{ user_plugins | tojson }}
       history_max_command_length: {{ user.get('history-max-command-length', defaults.get('history-max-command-length', 1000)) }}
       home: "$HOME"
 
@@ -90,10 +125,9 @@ zshrc_{{username}}:
 
 clone_oh_my_zsh_repo_global:
   git.latest:
-    - name: https://github.com/robbyrussell/oh-my-zsh.git
+    - name: https://github.com/ohmyzsh/ohmyzsh.git
     - rev: master
     - target: "/etc/zsh/.oh-my-zsh"
-    - unless: "test -d /etc/zsh/.oh-my-zsh"
     - require_in:
       - file: zshrc_global
     - require:
@@ -115,6 +149,6 @@ zshrc_global:
       disable_auto_update: {{ defaults.get('disable-auto-update', True) }}
       disable_update_prompt:  {{ defaults.get('disable-update-prompt', False) }}
       disable_untracked_files_dirty:  {{ defaults.get('disable-untracked-files-dirty', False) }}
-      plugins:  {{ defaults.get('plugins', {}) }}
+      plugins:  {{ default_plugins | tojson }}
       history_max_command_length: {{ defaults.get('history-max-command-length', 1000) }}
       home: /etc/zsh
