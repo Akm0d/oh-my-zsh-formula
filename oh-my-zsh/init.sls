@@ -83,6 +83,7 @@ clone_oh_my_zsh_repo_{{username}}:
   git.latest:
     - name: https://github.com/ohmyzsh/ohmyzsh.git
     - rev: master
+    - force_reset: remote-changes
     - target: "{{ user_home_folder }}/.oh-my-zsh"
     - user: {{ username }}
     - onlyif: "test -d {{ user_home_folder }}"
@@ -136,6 +137,7 @@ clone_oh_my_zsh_repo_global:
   git.latest:
     - name: https://github.com/ohmyzsh/ohmyzsh.git
     - rev: master
+    - force_reset: remote-changes
     - target: "/etc/zsh/.oh-my-zsh"
     - require_in:
       - file: zshrc_global

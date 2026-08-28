@@ -161,9 +161,11 @@ class FormulaRenderingTest(unittest.TestCase):
             {"name": "https://github.com/ohmyzsh/ohmyzsh.git"}, user_git
         )
         self.assertIn({"user": "akmod"}, user_git)
+        self.assertIn({"force_reset": "remote-changes"}, user_git)
         self.assertIn(
             {"name": "https://github.com/ohmyzsh/ohmyzsh.git"}, global_git
         )
+        self.assertIn({"force_reset": "remote-changes"}, global_git)
         self.assertFalse(any("unless" in item for item in user_git if isinstance(item, dict)))
         self.assertFalse(any("unless" in item for item in global_git if isinstance(item, dict)))
 
