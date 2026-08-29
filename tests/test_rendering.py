@@ -21,7 +21,14 @@ class SaltFunctions(dict):
             {
                 "pillar.get": lambda key, default=None: pillar.get(key, default),
                 "test.exception": self._raise,
-                "user.info": lambda username: SimpleNamespace(home=f"/home/{username}"),
+                "user.info": lambda username: SimpleNamespace(
+                    home=f"/home/{username}",
+                    gid={"akmod": 20, "root": 0}.get(username, 1000),
+                ),
+                "file.gid_to_group": lambda gid: {
+                    20: "staff",
+                    0: "wheel",
+                }.get(gid, "users"),
                 "file.file_exists": lambda path: False,
             }
         )
@@ -168,6 +175,30 @@ class FormulaRenderingTest(unittest.TestCase):
         self.assertIn({"force_reset": "remote-changes"}, global_git)
         self.assertFalse(any("unless" in item for item in user_git if isinstance(item, dict)))
         self.assertFalse(any("unless" in item for item in global_git if isinstance(item, dict)))
+
+    def test_user_group_defaults_to_primary_gid_group(self):
+        _, data = render_init({"oh-my-zsh": {"users": {"akmod": {}}}})
+
+        permissions = data["set_oh_my_zsh_folder_and_file_permissions_akmod"][
+            "file.directory"
+        ]
+        zshrc = data["zshrc_akmod"]["file.managed"]
+
+        self.assertIn({"group": "staff"}, permissions)
+        self.assertIn({"group": "staff"}, zshrc)
+
+    def test_explicit_user_group_overrides_primary_group(self):
+        _, data = render_init(
+            {"oh-my-zsh": {"users": {"akmod": {"group": "admin"}}}}
+        )
+
+        permissions = data["set_oh_my_zsh_folder_and_file_permissions_akmod"][
+            "file.directory"
+        ]
+        zshrc = data["zshrc_akmod"]["file.managed"]
+
+        self.assertIn({"group": "admin"}, permissions)
+        self.assertIn({"group": "admin"}, zshrc)
 
     def test_user_checkout_ignores_formula_created_mode_noise(self):
         _, data = render_init({"oh-my-zsh": {"users": {"akmod": {}}}})

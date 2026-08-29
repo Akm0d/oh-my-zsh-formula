@@ -40,8 +40,10 @@ include:
   {%- set _ = salt['test.exception']("Pillar data for user '" ~ username ~ "' in 'oh-my-zsh:users' must be a mapping") -%}
 {%- endif -%}
 
-{%- set user_home_folder = salt['user.info'](username).home -%}
-{%- set group = user.get('group', username) -%}
+{%- set user_info = salt['user.info'](username) -%}
+{%- set user_home_folder = user_info.home -%}
+{%- set primary_group = salt['file.gid_to_group'](user_info.gid) -%}
+{%- set group = user.get('group', primary_group) -%}
 {%- set user_plugins = user.get('plugins', default_plugins) -%}
 {%- if user_plugins is none -%}
   {%- set user_plugins = [] -%}
